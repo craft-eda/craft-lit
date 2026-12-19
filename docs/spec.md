@@ -47,7 +47,11 @@ The [initial runner](decisions/0002-runner.md) accepts one RUN line and ordered 
 
 Portable checks use a separate literal matcher. CHECK, CHECK-NEXT and CHECK-SAME consume the earliest non-overlapping occurrence. The latter two require respectively one and zero line breaks from the previous match. CHECK-NOT covers only complete occurrences inside the intervening region or through EOF. Normalize horizontal spaces and tabs while retaining original UTF-8 byte offsets. Reject empty output and invalid plans. Validate the entire plan before tool dispatch. Preserve both earlier literal profiles.
 
-The [compatibility matrix and replay instructions](../README.md#portable-literal-checks) scope parity to tested cases. Unsupported directives still fail explicitly.
+The [compatibility matrix and replay instructions](../README.md#portable-checks) scope parity to tested cases. Unsupported directives still fail explicitly.
+
+### CL3.2 portable expression subset
+
+Parse and validate the [documented syntax](../README.md#portable-expressions) before dispatch. Normalize horizontal whitespace before matching. Each positive capture introduces a distinct name. Later references consume escaped literal values. Reject unknown names, duplicate definitions and definitions inside NOT. Report expansion or compilation limit failures as invalid checks, even on negative directives. Preserve literal bracket and brace handling in the SiliconCraft and trimmed profiles.
 
 ## CL-04 • Verification and migration
 

@@ -43,3 +43,41 @@ fn malformed_before_dispatch() {
         assert!(e.contains("line 2"), "{e}");
     }
 }
+
+#[test]
+fn capture_replay() {
+    let checks = "-- RUN: test %s | FileCheck %s\n-- CHECK: [[ID:[a-z]+]] {{[a-z]+}}\n-- CHECK-NOT: [[ID]]\n-- CHECK-NEXT: {{[a-z]}}";
+    run("test", Tool::Native(sample), checks).unwrap();
+}
+
+#[test]
+fn invalid_patterns_before_execution() {
+    fn sentinel(_: &str) -> Output {
+        panic!("unexpected dispatch")
+    }
+    for bad in [
+        "[[ID]]",
+        "[[V:a]][[V]]",
+        "[[9:ab]]",
+        "[[V:foo",
+        "{{a|ab}}",
+        "{{[a-z]",
+        "{{(a)}}",
+        "{{a+?}}",
+        "{{[a&&b]}}",
+        "{{}}",
+        "{{.*}}",
+        "{{\\d}}",
+        "{{a{2}}}",
+        "{{(?i)a}}",
+        "[[#N:]]",
+    ] {
+        let e = run(
+            "test",
+            Tool::Native(sentinel),
+            &format!("-- RUN: test %s | FileCheck %s\n-- CHECK: {bad}"),
+        )
+        .unwrap_err();
+        assert!(e.contains("line 2"), "{bad} {e}");
+    }
+}

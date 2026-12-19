@@ -6,6 +6,37 @@ use std::{
 };
 // The third column is FileCheck's exit code, including invalid-check errors.
 const CASES: &[(&str, &str, i32)] = &[
+    ("CHECK: {{[a-b-c]}}", "a", 2),
+    ("CHECK: {{[a-z-A-Z]}}", "a", 2),
+    ("CHECK: {{[a-z-]}}", "-", 0),
+    ("CHECK: {{[-a-z]}}", "-", 0),
+    ("CHECK: [[V:a]]]", "a]", 0),
+    ("CHECK: [[V:a]]\nCHECK: [[V]]]", "a a]", 0),
+    ("CHECK: [[V:[a-z]]]]", "a]", 0),
+    ("CHECK: id={{[0-9]+}}", "id=42", 0),
+    ("CHECK: id={{[0-9]+}}", "id=x", 1),
+    ("CHECK: [[ID:[a-z]+]]\nCHECK-SAME: [[ID]]", "ab ab", 0),
+    ("CHECK: [[ID:[a-z]+]]\nCHECK-SAME: [[ID]]", "ab ax", 1),
+    ("CHECK: [[N:[0-9]]]\nCHECK-NEXT: [[N]]", "7\n7", 0),
+    ("CHECK: [[N:[0-9]+]]\nCHECK-NEXT: [[N]]", "42\n4", 1),
+    ("CHECK: [[N:[0-9]+]]\nCHECK-NOT: [[N]]", "42 42", 1),
+    ("CHECK: [[N:[0-9]+]]\nCHECK-NOT: [[N]]", "42 41", 0),
+    ("CHECK: [[V:[a-z.]+]]\nCHECK: [[V]]", "a.b axb", 1),
+    ("CHECK: [[V:[a-z.]+]]\nCHECK: [[V]]", "a.b a.b", 0),
+    (
+        "CHECK: [[A:[a-z]+]]:[[B:[0-9]+]]\nCHECK: [[B]]:[[A]]",
+        "foo:42 42:foo",
+        0,
+    ),
+    (
+        "CHECK: [[ID:[a-zA-Z_][a-zA-Z_0-9]*]]\nCHECK: [[ID]]",
+        "_name42 _name42",
+        0,
+    ),
+    ("CHECK: [[ID:[a-z]+]]\nCHECK: [[ID]]", "ab a", 1),
+    ("CHECK: {{a?b+}}", "bb", 0),
+    ("CHECK: 1.{{[0-9]+}}", "1x5", 1),
+    ("CHECK: {{[0-9]+\\.[0-9]+}}", "1.5", 0),
     ("CHECK: a b", "a\t  b", 0),
     ("CHECK: a  b", "a b", 0),
     ("CHECK: a b", "ab", 1),
@@ -99,4 +130,23 @@ fn reject_embedded_cr() {
         .unwrap()
         .verify("a")
         .unwrap();
+}
+
+#[test]
+fn bounded_patterns() {
+    for invalid in [
+        "CHECK-NOT: [[ID:a]]",
+        "CHECK: [[ID:a]]\nCHECK: [[ID:b]]",
+        "CHECK: [[ID:a]][[ID:b]]",
+        "CHECK: {{[a--b]}}",
+    ] {
+        assert!(Checks::parse(invalid).is_err(), "{invalid}");
+    }
+    assert!(Checks::parse(&format!("CHECK: {{{{{}}}}}", "x".repeat(4096))).is_err());
+    let checks = Checks::parse("CHECK: [[word:a+]]\nCHECK: [[word]]").unwrap();
+    assert_eq!(
+        checks.verify(&"a".repeat(4097)).unwrap_err().kind,
+        Kind::Invalid
+    );
+    assert!(checks.verify("a a").is_ok());
 }
