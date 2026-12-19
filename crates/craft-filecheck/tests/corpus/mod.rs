@@ -3,12 +3,18 @@
 pub enum Verdict {
     Pass,
     Missing(usize),
+    Forbidden(usize),
     Invalid(usize),
 }
 
 use Verdict::*;
 
 pub const CASES: &[(&str, &str, Verdict)] = &[
+    (
+        "# CHECK: occurs in the output, on output line",
+        "",
+        Missing(1),
+    ),
     ("# CHECK: x\r", "x\r\n", Missing(1)),
     ("# CHECK: x\r", "x\r\nx\r", Pass),
     ("# CHECK: a\n# CHECK: b", "ab", Pass),
@@ -28,4 +34,55 @@ pub const CASES: &[(&str, &str, Verdict)] = &[
     ("# CHECK:", "", Invalid(1)),
     ("# CHECK: missing\n# UNKNOWN: foo", "", Invalid(2)),
     ("# CHECK: x", "", Missing(1)),
+    ("# CHECK-NEXT: a", "a", Invalid(1)),
+    ("# CHECK-NOT: a\n# CHECK-NEXT: b", "b", Invalid(2)),
+    ("# CHECK: a\n# CHECK-NEXT: b", "ab", Missing(2)),
+    ("# CHECK: a\n# CHECK-NEXT: b", "a\nx\nb", Missing(2)),
+    ("# CHECK: a\n# CHECK-NEXT: b", "a\r\nxb", Pass),
+    ("# CHECK: a\n# CHECK-NEXT:", "a\n", Missing(2)),
+    ("# CHECK: a\n# CHECK-NEXT:", "a\n ", Missing(2)),
+    (
+        "# CHECK: a\n# CHECK-NEXT:\n# CHECK-NEXT: b",
+        "a\r\n\r\nb",
+        Pass,
+    ),
+    ("# CHECK-NOT: x", "", Pass),
+    ("# CHECK-NOT: x", "x", Forbidden(1)),
+    ("# CHECK-NOT:", "x", Invalid(1)),
+    ("# CHECK: a\n# CHECK-NOT: x", "xa", Pass),
+    ("# CHECK: a\n# CHECK-NOT: x", "ax", Forbidden(2)),
+    ("# CHECK-NOT: ab\n# CHECK: b", "ab", Pass),
+    (
+        "# CHECK-NOT: a\n# CHECK-NOT: b\n# CHECK: c",
+        "bac",
+        Forbidden(1),
+    ),
+    ("# CHECK-NOT: a\n# CHECK: b", "a", Missing(2)),
+    ("# CHECK-DAG:", "x", Invalid(1)),
+    ("# CHECK-DAG: a\n# CHECK-DAG: b", "ba", Pass),
+    ("# CHECK-DAG: a\n# CHECK-DAG: a", "a", Missing(2)),
+    ("# CHECK-DAG: ab\n# CHECK-DAG: a", "ab", Missing(2)),
+    ("# CHECK-DAG: aa\n# CHECK-DAG: aa", "aaa", Pass),
+    ("# CHECK-DAG: α\n# CHECK-DAG: α", "αα", Missing(2)),
+    ("# CHECK-DAG: α\n# CHECK-DAG: α", "α\nα", Pass),
+    (
+        "# CHECK-DAG: b\n# CHECK-DAG: a\n# CHECK: x",
+        "axb",
+        Missing(3),
+    ),
+    (
+        "# CHECK-NOT: x\n# CHECK-DAG: b\n# CHECK-DAG: a",
+        "axb",
+        Pass,
+    ),
+    (
+        "# CHECK-NOT: x\n# CHECK-DAG: b\n# CHECK-DAG: a",
+        "xab",
+        Forbidden(1),
+    ),
+    (
+        "# CHECK-DAG: b\n# CHECK-DAG: a\n# CHECK-NEXT: x",
+        "a\nb\nx",
+        Pass,
+    ),
 ];

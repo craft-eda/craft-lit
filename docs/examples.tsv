@@ -4,3 +4,4 @@ CL-02	literal_brackets
 CL-01	malformed_is_distinct
 CL-02	pinned_literals
 CL-01	profile_specific_whitespace
+CL-02	scoped_failure_intervals
