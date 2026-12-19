@@ -1,9 +1,5 @@
 use craft_filecheck::{Kind, llvm::Checks};
-use std::{
-    fs,
-    io::Write,
-    process::{Command, Stdio},
-};
+use std::{fs, process::Command};
 // The third column is FileCheck's exit code, including invalid-check errors.
 const CASES: &[(&str, &str, i32)] = &[
     ("CHECK: {{[a-b-c]}}", "a", 2),
@@ -78,21 +74,20 @@ const CASES: &[(&str, &str, i32)] = &[
 fn llvm_literal_corpus() {
     for &(checks, input, expected) in CASES {
         if let Some(program) = std::env::var_os("CRAFT_FILECHECK_19") {
-            let path = std::env::current_exe().unwrap().with_extension("checks");
+            // FileCheck may reject a pattern before reading stdin. Prepare both
+            // files before launch so its early exit cannot race a pipe write.
+            let base = std::env::current_exe().unwrap();
+            let pid = std::process::id();
+            let path = base.with_extension(format!("{pid}.checks"));
+            let data = base.with_extension(format!("{pid}.input"));
             fs::write(&path, checks).unwrap();
-            let mut child = Command::new(program)
+            fs::write(&data, input).unwrap();
+            let out = Command::new(program)
                 .arg(&path)
-                .stdin(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
+                .stdin(fs::File::open(&data).unwrap())
+                .output()
                 .unwrap();
-            child
-                .stdin
-                .take()
-                .unwrap()
-                .write_all(input.as_bytes())
-                .unwrap();
-            let out = child.wait_with_output().unwrap();
+            fs::remove_file(data).unwrap();
             fs::remove_file(path).unwrap();
             assert_eq!(
                 out.status.code(),
