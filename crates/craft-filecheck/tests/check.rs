@@ -30,3 +30,8 @@ fn malformed_is_distinct() {
         assert_eq!(check(s, "foo").unwrap_err().kind, Kind::Invalid);
     }
 }
+
+#[test]
+fn trimmed_literal_can_end_inside_crlf() {
+    check("# CHECK: x\r ", "x\r\n").unwrap();
+}
