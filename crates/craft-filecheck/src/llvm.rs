@@ -1,5 +1,7 @@
-//! FileCheck's default whitespace mode for an ordered subset of literal checks.
+//! FileCheck's default whitespace mode for an ordered subset of checks.
+mod pattern;
 use super::{Failure, Kind};
+use pattern::{Pattern, Values};
 use std::ops::Range;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -10,13 +12,13 @@ enum Op {
     Not,
 }
 
-struct Literal {
+struct Directive {
     op: Op,
     line: usize,
     span: Range<usize>,
-    text: String,
+    pattern: Pattern,
 }
-impl Literal {
+impl Directive {
     fn fail(&self, kind: Kind, search: Option<Range<usize>>) -> Failure {
         Failure {
             kind,
@@ -27,8 +29,8 @@ impl Literal {
     }
 }
 
-/// Validated literal checks, independent of the SiliconCraft profile.
-pub struct Checks(Vec<Literal>);
+/// Validated checks, independent of the SiliconCraft profile.
+pub struct Checks(Vec<Directive>);
 
 impl Checks {
     /// Accept one bare directive per line. Keep blank lines for source locations.
@@ -36,6 +38,7 @@ impl Checks {
         let mut patterns = Vec::new();
         let mut offset = 0;
         let mut positive = false;
+        let mut known = std::collections::BTreeSet::new();
         for (i, raw) in checks.split_inclusive('\n').enumerate() {
             let start = offset;
             offset += raw.len();
@@ -63,15 +66,16 @@ impl Checks {
             positive |= op != Op::Not;
             let body = rest.trim_start_matches([' ', '\t']);
             let text = body.trim_end_matches([' ', '\t']);
-            if text.is_empty() || text.contains("{{") || text.contains("[[") {
+            if text.is_empty() {
                 return Err(invalid());
             }
             let pos = start + line.len() - body.len();
-            patterns.push(Literal {
+            patterns.push(Directive {
                 op,
                 line: i + 1,
                 span: pos..pos + text.len(),
-                text: normalize(text, |_| {}),
+                pattern: Pattern::parse(&normalize(text, |_| {}), &mut known, op != Op::Not)
+                    .ok_or_else(invalid)?,
             });
         }
         if patterns.is_empty() {
@@ -96,13 +100,19 @@ impl Checks {
         offsets.push(actual.len());
         let mut cursor = 0;
         let mut pending = Vec::new();
+        let mut values = Values::new();
         for p in &self.0 {
             if p.op == Op::Not {
                 pending.push(p);
                 continue;
             }
             let missing = || p.fail(Kind::Missing, Some(offsets[cursor]..actual.len()));
-            let start = cursor + normalized[cursor..].find(&p.text).ok_or_else(missing)?;
+            let (lo, hi) = p
+                .pattern
+                .search(&normalized[cursor..], &mut values)
+                .map_err(|_| p.fail(Kind::Invalid, None))?
+                .ok_or_else(missing)?;
+            let start = cursor + lo;
             let region = &normalized[cursor..start];
             let expected = match p.op {
                 Op::Same => Some(0),
@@ -112,21 +122,36 @@ impl Checks {
             if expected.is_some_and(|n| region.matches('\n').count() != n) {
                 return Err(missing());
             }
-            reject(&pending, region, offsets[cursor]..offsets[start])?;
+            reject(
+                &pending,
+                &mut values,
+                region,
+                offsets[cursor]..offsets[start],
+            )?;
             pending.clear();
-            cursor = start + p.text.len();
+            cursor += hi;
         }
         reject(
             &pending,
+            &mut values,
             &normalized[cursor..],
             offsets[cursor]..actual.len(),
         )
     }
 }
 
-fn reject(pending: &[&Literal], region: &str, original: Range<usize>) -> Result<(), Failure> {
+fn reject(
+    pending: &[&Directive],
+    values: &mut Values,
+    region: &str,
+    original: Range<usize>,
+) -> Result<(), Failure> {
     for p in pending {
-        if region.contains(&p.text) {
+        if p.pattern
+            .search(region, values)
+            .map_err(|_| p.fail(Kind::Invalid, None))?
+            .is_some()
+        {
             return Err(p.fail(Kind::Forbidden, Some(original)));
         }
     }

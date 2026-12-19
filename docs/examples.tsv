@@ -15,3 +15,6 @@ CL-01	original_offsets
 CL-03	portable_directives
 CL-03	malformed_before_dispatch
 CL-02	reject_embedded_cr
+CL-02	bounded_patterns
+CL-03	capture_replay
+CL-03	invalid_patterns_before_execution

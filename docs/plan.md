@@ -15,7 +15,7 @@ Each row is a milestone. Split into independently verifiable PRs. Each PR must c
 
 CL0 landed in #3, #4 and #6. CL1.1 (#10) covers ordered literals, NEXT, NOT and DAG. Blessing and full case parsing remain open. CL2.1 (#11) introduces registered tools and a first portable runner. See [the execution decision](decisions/0002-runner.md). Add compatibility cases before expanding the grammar. Keep LLVM parity claims scoped to tested features.
 
-CL3.1 covers ordered literal checks, NEXT, SAME, NOT and a differential corpus replayable against FileCheck 19.1.7. Regex, variables, DAG, LABEL, COUNT, alternate prefixes and automated upstream CI replay remain open.
+CL3.1 covers ordered literal checks, NEXT, SAME, NOT and a differential corpus replayable against FileCheck 19.1.7. CL3.2 adds a [bounded expression subset](decisions/0003-patterns.md) and subsequent named capture references. Broader regex syntax, numeric variables, DAG, LABEL, COUNT, alternate prefixes and automated upstream CI replay remain open.
 
 ## First agent issue • CL0.1
 
