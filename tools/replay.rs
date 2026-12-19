@@ -20,7 +20,16 @@ fn main() {
                         .0
                         .parse()
                         .unwrap();
-                    Verdict::Missing(line - 1)
+                    if checks
+                        .lines()
+                        .nth(line - 2)
+                        .unwrap()
+                        .starts_with("# CHECK-NOT:")
+                    {
+                        Verdict::Forbidden(line - 1)
+                    } else {
+                        Verdict::Missing(line - 1)
+                    }
                 }
             },
         };

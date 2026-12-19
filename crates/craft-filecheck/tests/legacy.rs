@@ -9,6 +9,7 @@ fn pinned_literals() {
             Ok(()) => Verdict::Pass,
             Err(e) => match e.kind {
                 Kind::Missing => Verdict::Missing(e.line),
+                Kind::Forbidden => Verdict::Forbidden(e.line),
                 Kind::Invalid => Verdict::Invalid(e.line),
             },
         };
@@ -28,4 +29,17 @@ fn profile_specific_whitespace() {
         check("# CHECK:word", "word").unwrap_err().kind,
         Kind::Invalid
     );
+}
+
+#[test]
+fn scoped_failure_intervals() {
+    let checks = "# CHECK: a\r\n# CHECK-NOT: x\r\n# CHECK-DAG: c\r\n# CHECK-DAG: b";
+    let e = check_with(Profile::SiliconCraftLiteral, checks, "axbc").unwrap_err();
+    assert_eq!(e.kind, Kind::Forbidden);
+    assert_eq!(&checks[e.span], "x");
+    assert_eq!(e.search, Some(1..2));
+    let checks = "# CHECK: a\n# CHECK-NEXT: b";
+    let e = check_with(Profile::SiliconCraftLiteral, checks, "a\r\nα\r\nb").unwrap_err();
+    assert_eq!(e.search, Some(3..5));
+    assert_eq!(check(checks, "a\nb").unwrap_err().kind, Kind::Invalid);
 }
