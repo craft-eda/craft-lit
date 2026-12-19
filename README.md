@@ -26,17 +26,38 @@ entity e is end;
 
 Pass one or more UTF-8 fixture paths. The CLI sorts them before running. The library accepts the same text with `craft_lit::run("downto:lex", Tool::Native(callback), text)` or `Tool::External(path)`. Callbacks receive the original text and return an `Output` containing status, stdout and stderr. Use a fresh compiler session inside each callback.
 
-The current grammar accepts one RUN and one or more ordered literal CHECK lines. Start each directive with a comment marker (`--`, `#`, `//` or `;`). Register `name=path` for a command with no action. With `name:action=path` both tokens must match exactly. The final arguments must be `%s | FileCheck %s`. Craft Lit evaluates the checks internally. Additional arguments, regex, captures and shell expressions are unsupported.
+The current grammar accepts one RUN and one or more literal check directives. Start each directive with a comment marker (`--`, `#`, `//` or `;`). Register `name=path` for a command with no action. With `name:action=path` both tokens must match exactly. The final arguments must be `%s | FileCheck %s`. Craft Lit evaluates the checks internally. Additional arguments, regex, captures and shell expressions are unsupported.
 
 Use `not` before the tool to expect exit 1. All other nonzero statuses, signals, missing programs and panics fail. By default only stdout is checked. Insert `2>&1` before the pipe to check combined output. External tools share a file for merged streams. Native callbacks supply stdout followed by stderr.
 
 Register only trusted tools. External programs run with a cleared environment in a fresh working directory containing the fixture as `input.vhd`. A 10-second timeout applies to the direct child and each captured stream is limited to 1 MiB. Callbacks run in the host and must bound their own execution. These controls provide no OS sandbox.
 
+## Portable literal checks
+
+The runner uses `craft_filecheck::llvm::Checks`. Supply bare directives to the library or put them in comments in a fixture. Spaces and tabs in each run of horizontal whitespace compare as one space.
+
+| Directive | Portable meaning |
+|---|---|
+| CHECK | Take the first occurrence after the previous match |
+| CHECK-SAME | Require that occurrence on the previous match's line |
+| CHECK-NEXT | Require that occurrence exactly one line later |
+| CHECK-NOT | Forbid a complete occurrence between surrounding positive matches, including the leading or trailing region |
+
+For example, a second occurrence on the next line cannot rescue a CHECK-NEXT whose first hit is on the current line. Use LF or CRLF in fixture sources. A bare carriage return, empty input or empty check fails. DAG, regex and variable syntax are unsupported in this runner.
+
+The [literal corpus](crates/craft-filecheck/tests/llvm.rs) records outcomes from Debian LLVM FileCheck 19.1.7. Replay it locally against that executable with
+
+```sh
+CRAFT_FILECHECK_19=/path/to/FileCheck cargo test --locked -p craft-filecheck --test llvm
+```
+
+This compares exit status for the supported examples. It does not compare diagnostic wording or invoke llvm-lit. Craft Lit always rejects an empty literal, even without a final newline, where FileCheck 19.1.7 handles some malformed checks differently.
+
 ## Literal characterization
 
 Run `cargo test --workspace --locked` offline. The [corpus](crates/craft-filecheck/tests/corpus/mod.rs) records the verdict and failing directive line observed with [sc-lit at df499ae](https://github.com/craft-eda/siliconcraft/tree/df499ae4cbfdc0c5947bf6ed3deabf80a7c4cd53/crates/sc-lit). Each example supplies a nonempty stream of CHECK directives or a deliberately invalid directive. The replay adapter adds a synthetic RUN line and subtracts it from reported line numbers.
 
-Use `check_with(Profile::SiliconCraftLiteral, checks, actual)` to preserve whitespace after the first optional separator space. The original `check` entry point still requires a space and trims horizontal padding. Both APIs consume checks only. Full case parsing, blessing and LLVM compatibility remain future work.
+Use `check_with(Profile::SiliconCraftLiteral, checks, actual)` to preserve whitespace after the first optional separator space. The original `check` entry point still requires a space and trims horizontal padding. Both APIs consume checks only. Full case parsing and blessing remain future work.
 
 The SiliconCraft profile also recognizes CHECK-NEXT (including an empty next line), CHECK-NOT (through the next match or EOF) and consecutive CHECK-DAG groups. DAG matches reserve distinct start positions and can overlap. A preceding NOT stops at the earliest DAG match. After a collision on a multibyte character, the pinned reference resumes on the next line. The matcher preserves this behavior for parity.
 
