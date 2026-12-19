@@ -39,6 +39,10 @@ end package;
 
 Extend with split-file, REQUIRES, UNSUPPORTED and XFAIL. XPASS fails CI. Report skips with reasons. Provide stable case IDs, filtering, sharding, private temporary directories, ordered reports and bounded output. Plan JSON and JUnit exporters. Keep diagnostic extraction in adapters and share location, severity, code and multiplicity checks. Reject unexpected diagnostics. Blessing is explicit, reviewable and disabled in CI.
 
+### CL2.1 implementation boundary
+
+The [initial runner](decisions/0002-runner.md) accepts one RUN line and ordered literal CHECK directives. It passes a UTF-8 source to a registered callback or writes it to input.vhd in a private tool directory. The CLI sorts explicitly supplied paths. Only exit 1 satisfies an expected rejection. Native callbacks control their own execution time. General command pipelines, regex matching, split inputs, directory discovery and sharding remain targets for later slices.
+
 ## CL-04 • Verification and migration
 
 Run Cargo tests without installed LLVM. A distinct CI job runs the portable corpus under pinned llvm-lit and FileCheck, plus native and external Craft Lit modes. Compare verdicts and meaningful output. Upstream tests use a lit configuration with VHDL suffixes and tool substitutions. Keep downstream commands in downstream repositories. Make no LLVM dependency mandatory in the core.

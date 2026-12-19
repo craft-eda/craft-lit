@@ -5,3 +5,8 @@ CL-01	malformed_is_distinct
 CL-02	pinned_literals
 CL-01	profile_specific_whitespace
 CL-02	scoped_failure_intervals
+CL-03	rejects_invalid_plans
+CL-03	matching_modes
+CL-03	missing_is_not_rejection
+CL-03	malformed_extra_directives
+CL-03	merged_output_limit

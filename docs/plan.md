@@ -11,6 +11,10 @@ Each row is a milestone. Split into independently verifiable PRs. Each PR must c
 | CL4 | Diagnostic matching, split files, selection, reports | Unexpected note, XPASS, missing feature and sharding tests |
 | CL5 | SiliconCraft adapter PR | Old/new verdict and blessing parity on the full pinned corpus, rollback by switching adapter |
 
+## Progress
+
+CL0 landed in #3, #4 and #6. CL1.1 (#10) covers ordered literals, NEXT, NOT and DAG. Blessing and full case parsing remain open. CL2.1 (#11) introduces registered tools and a first portable runner. See [the execution decision](decisions/0002-runner.md). Add compatibility cases before expanding the grammar. Keep LLVM parity claims scoped to tested features.
+
 ## First agent issue • CL0.1
 
 Create a Rust 2024 workspace with one library, craft-filecheck. Add failing tests for an ordered pair of literal CHECKs, reversed order, missing second match and literal double brackets. Implement only enough to satisfy these tests with a diagnostic pointing at the failing directive. Preserve input line numbers. No CLI, regex engine, downstream edits or imported source. Run cargo fmt --check, cargo test --workspace and cargo clippy --workspace --all-targets -- -D warnings. Attach the red and green results. A reviewer adds one independent counterexample before accepting. CL0.2 covers pinned characterization and CI.
