@@ -1,5 +1,6 @@
 //! Portable fixture runner for a single explicitly registered tool and action.
 mod process;
+use craft_filecheck::llvm::Checks;
 use std::path::Path;
 
 #[derive(Clone, Copy)]
@@ -17,13 +18,18 @@ pub struct Output {
 struct Plan {
     negative: bool,
     merge: bool,
-    checks: String,
+    checks: Checks,
+    directives: String,
 }
 
 fn parse(name: &str, action: Option<&str>, input: &str) -> Result<Plan, String> {
     let mut checks = String::new();
     let mut runs = None;
     for (i, line) in input.lines().enumerate() {
+        // lines() has already removed CRLF. Any remaining CR can hide a directive.
+        if line.contains('\r') {
+            return Err(format!("line {}: bare carriage return in fixture", i + 1));
+        }
         if i > 0 {
             checks.push('\n');
         }
@@ -57,12 +63,8 @@ fn parse(name: &str, action: Option<&str>, input: &str) -> Result<Plan, String> 
                 return Err(unsupported());
             }
             runs = Some((negative, merge));
-        } else if let Some(literal) = text.strip_prefix("CHECK:") {
-            if literal.trim().is_empty() || literal.contains("{{") || literal.contains("[[") {
-                return Err(format!("line {}: expected a nonempty literal CHECK", i + 1));
-            }
-            checks.push_str("# CHECK: ");
-            checks.push_str(literal.trim());
+        } else if text.starts_with("CHECK:") || text.starts_with("CHECK-") {
+            checks.push_str(text);
         } else if ["RUN", "CHECK"].iter().any(|keyword| {
             text.strip_prefix(keyword)
                 .is_some_and(|suffix| !suffix.starts_with(char::is_alphanumeric))
@@ -82,7 +84,9 @@ fn parse(name: &str, action: Option<&str>, input: &str) -> Result<Plan, String> 
     Ok(Plan {
         negative,
         merge,
-        checks,
+        checks: Checks::parse(&checks)
+            .map_err(|e| format!("line {}: invalid or unsupported check", e.line))?,
+        directives: checks,
     })
 }
 
@@ -125,10 +129,10 @@ pub fn run(registration: &str, tool: Tool<'_>, input: &str) -> Result<(), String
     if plan.merge {
         actual.push_str(&output.stderr)
     }
-    craft_filecheck::check(&plan.checks, &actual).map_err(|e| {
+    plan.checks.verify(&actual).map_err(|e| {
         format!(
             "line {}: {:?} literal {:?}",
-            e.line, e.kind, &plan.checks[e.span]
+            e.line, e.kind, &plan.directives[e.span]
         )
     })
 }

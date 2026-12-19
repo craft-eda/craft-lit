@@ -10,3 +10,8 @@ CL-03	matching_modes
 CL-03	missing_is_not_rejection
 CL-03	malformed_extra_directives
 CL-03	merged_output_limit
+CL-02	llvm_literal_corpus
+CL-01	original_offsets
+CL-03	portable_directives
+CL-03	malformed_before_dispatch
+CL-02	reject_embedded_cr

@@ -43,6 +43,12 @@ Extend with split-file, REQUIRES, UNSUPPORTED and XFAIL. XPASS fails CI. Report 
 
 The [initial runner](decisions/0002-runner.md) accepts one RUN line and ordered literal CHECK directives. It passes a UTF-8 source to a registered callback or writes it to input.vhd in a private tool directory. The CLI sorts explicitly supplied paths. Only exit 1 satisfies an expected rejection. Native callbacks control their own execution time. General command pipelines, regex matching, split inputs, directory discovery and sharding remain targets for later slices.
 
+### CL3.1 implementation boundary
+
+Portable checks use a separate literal matcher. CHECK, CHECK-NEXT and CHECK-SAME consume the earliest non-overlapping occurrence. The latter two require respectively one and zero line breaks from the previous match. CHECK-NOT covers only complete occurrences inside the intervening region or through EOF. Normalize horizontal spaces and tabs while retaining original UTF-8 byte offsets. Reject empty output and invalid plans. Validate the entire plan before tool dispatch. Preserve both earlier literal profiles.
+
+The [compatibility matrix and replay instructions](../README.md#portable-literal-checks) scope parity to tested cases. Unsupported directives still fail explicitly.
+
 ## CL-04 • Verification and migration
 
 Run Cargo tests without installed LLVM. A distinct CI job runs the portable corpus under pinned llvm-lit and FileCheck, plus native and external Craft Lit modes. Compare verdicts and meaningful output. Upstream tests use a lit configuration with VHDL suffixes and tool substitutions. Keep downstream commands in downstream repositories. Make no LLVM dependency mandatory in the core.

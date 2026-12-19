@@ -1,4 +1,5 @@
 //! literal matching for a check-only directive stream.
+pub mod llvm;
 use std::ops::Range;
 
 #[derive(Debug, PartialEq, Eq)]
