@@ -2,13 +2,35 @@
 
 A Rust testing framework for compiler fixtures with a documented LLVM-compatible subset.
 
-Early development. The first library checks literal directives. No release yet.
+Early development. The runner and literal matcher are available from source.
 
 - [Founding specification](docs/spec.md)
 - [Delivery plan and first issue](docs/plan.md)
 - [Agent operating agreement](AGENTS.md)
 
 The owner approves scope. Agents write implementation, tests and documentation. The proposed controls below require separate configuration before autonomous merges.
+
+## Run a fixture
+
+Build Downto separately, then register its executable and one allowed action.
+
+```sh
+cargo run -p craft-lit -- --tool downto:lex=/path/to/downto crates/craft-lit/tests/fixtures/entity.vhd
+```
+
+```vhdl
+entity e is end;
+-- RUN: downto lex %s | FileCheck %s
+-- CHECK: 0..6 Entity
+```
+
+Pass one or more UTF-8 fixture paths. The CLI sorts them before running. The library accepts the same text with `craft_lit::run("downto:lex", Tool::Native(callback), text)` or `Tool::External(path)`. Callbacks receive the original text and return an `Output` containing status, stdout and stderr. Use a fresh compiler session inside each callback.
+
+The current grammar accepts one RUN and one or more ordered literal CHECK lines. Start each directive with a comment marker (`--`, `#`, `//` or `;`). Register `name=path` for a command with no action. With `name:action=path` both tokens must match exactly. The final arguments must be `%s | FileCheck %s`. Craft Lit evaluates the checks internally. Additional arguments, regex, captures and shell expressions are unsupported.
+
+Use `not` before the tool to expect exit 1. All other nonzero statuses, signals, missing programs and panics fail. By default only stdout is checked. Insert `2>&1` before the pipe to check combined output. External tools share a file for merged streams. Native callbacks supply stdout followed by stderr.
+
+Register only trusted tools. External programs run with a cleared environment in a fresh working directory containing the fixture as `input.vhd`. A 10-second timeout applies to the direct child and each captured stream is limited to 1 MiB. Callbacks run in the host and must bound their own execution. These controls provide no OS sandbox.
 
 ## Literal characterization
 

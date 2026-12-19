@@ -1,0 +1,11 @@
+[package]
+name = "craft-lit"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+craft-filecheck = { path = "../craft-filecheck" }
+
+[lints]
+workspace = true
