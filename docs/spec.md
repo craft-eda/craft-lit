@@ -1,0 +1,46 @@
+# Craft Lit • Founding specification
+
+Draft 0.1 · Review before implementation · Rust 2024, stable
+
+## Purpose
+
+A developer can reduce a failing compiler test to a source file, reproduce it with one command and compare the result with LLVM tooling. SiliconCraft can migrate its existing pass tests without changing what passes. Downto can run the same VHDL examples in memory and through its real CLI.
+
+## CL-01 • Separate matching from execution
+
+The first library, craft-filecheck, accepts check text, actual output and an explicit matching profile. Return structured failures with the directive span, search interval, nearby actual text and active captures. No I/O or shell. Preserve input offsets, including CRLF mapping. A malformed or unsupported directive is a configuration error even when failure was expected.
+
+The craft-lit library discovers fixtures in stable relative path order, lowers directives to a typed execution plan and invokes registered tools. The CLI is a thin host. Pass input bytes, arguments, virtual files, status and separate stdout/stderr through the same contract in both execution modes. An in-process callback gets fresh per-case state. No process-global cwd, environment mutations or output capture.
+
+## CL-02 • Two explicit profiles
+
+| Profile | Contract | Authority |
+|---|---|---|
+| siliconcraft-literal | Match the pinned sc-lit behavior including repeated DAG strings, whitespace, unknown directives and blessing | Existing tests plus old/new corpus replay |
+| llvm-subset | Match supported upstream behavior, including errors and whitespace rules | Pinned LLVM FileCheck and lit, tested separately |
+
+Keep SiliconCraft directives SDC, EXPECT-REF, MUTATE and pipeline evaluation in sc-lit. Existing sc-lit treats brackets and braces literally. Never reinterpret an old fixture as regex. Keep attribution and Apache-2.0 notices on extracted material. Decide the licensing of new Craft Lit files before importing code.
+
+Start with literal CHECK, NEXT, NOT and DAG in the legacy profile. For LLVM compatibility add SAME, LABEL, COUNT, prefix selection, regex, captures and references incrementally. Publish a support table by feature and LLVM version. Differential cases must include failures, repeated strings, empty matches, overlapping DAG candidates, NOT at EOF, label boundaries and unmatched captures. Unsupported semantics fail explicitly. Do not claim general shell or regex compatibility.
+
+## CL-03 • Portable fixtures
+
+Recognize configured comment markers and retain original text for tools that report source locations. A fixture may have multiple RUN lines. Begin with tool arguments, %s, %S, %t, pipes, explicit stderr merging, expected ordinary failure and FileCheck. Parse a restricted grammar. Reject arbitrary shell evaluation. Treat a missing executable, panic, signal, timeout or parse failure as infrastructure failure, never as a successful negative test. Test output streams and exit status independently.
+
+Example using Downto's proposed CLI
+
+```vhdl
+-- RUN: downto check %s --emit=constants | FileCheck %s
+package widths is
+  constant width : positive := 8;
+end package;
+-- CHECK: @width = 8
+```
+
+Extend with split-file, REQUIRES, UNSUPPORTED and XFAIL. XPASS fails CI. Report skips with reasons. Provide stable case IDs, filtering, sharding, private temporary directories, ordered reports and bounded output. Plan JSON and JUnit exporters. Keep diagnostic extraction in adapters and share location, severity, code and multiplicity checks. Reject unexpected diagnostics. Blessing is explicit, reviewable and disabled in CI.
+
+## CL-04 • Verification and migration
+
+Run Cargo tests without installed LLVM. A distinct CI job runs the portable corpus under pinned llvm-lit and FileCheck, plus native and external Craft Lit modes. Compare verdicts and meaningful output. Upstream tests use a lit configuration with VHDL suffixes and tool substitutions. Keep downstream commands in downstream repositories. Make no LLVM dependency mandatory in the core.
+
+Pin a SiliconCraft revision. Record old verdicts and blessing output before porting. Run both engines on that same corpus in a separate SiliconCraft PR. Any unexplained change blocks migration. Preserve the old adapter until parity is demonstrated. No automatic edits to consumer repositories.
