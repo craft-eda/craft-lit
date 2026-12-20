@@ -64,7 +64,12 @@ fn split_parts_and_arguments() {
         run(REG, tool, SPLIT).unwrap();
         run(REG, tool, &SPLIT.replace('\n', "\r\n")).unwrap_err();
         // A failing check inside the second part reports its fixture line.
-        let e = run(REG, tool, &SPLIT.replace("CHECK-NOT: error", "CHECK: absentxyz")).unwrap_err();
+        let e = run(
+            REG,
+            tool,
+            &SPLIT.replace("CHECK-NOT: error", "CHECK: absentxyz"),
+        )
+        .unwrap_err();
         assert!(e.starts_with("line 17:"), "{e}");
         let e = run(REG, tool, &SPLIT.replace("9 lines", "8 lines")).unwrap_err();
         assert!(e.starts_with("line 6:"), "{e}");
@@ -218,8 +223,11 @@ fn split_bounds() {
     let e = run(REG, Tool::NativeInvocation(sentinel), &text).unwrap_err();
     assert!(e.contains("split files exceed"), "{e}");
     let text = fixture(
-        "downto elab | FileCheck %s",
-        &format!("-- CHECK: args\n-- FILE: a\n{big}\n-- FILE: b\n{}", &big[2..]),
+        "downto elab --quiet --stderr=args 2>&1 | FileCheck %s",
+        &format!(
+            "-- CHECK: args\n-- FILE: a\n{big}\n-- FILE: b\n{}",
+            &big[2..]
+        ),
     );
     run(REG, Tool::NativeInvocation(echo), &text).unwrap();
 }
@@ -295,9 +303,7 @@ fn argument_tokens() {
 #[test]
 fn exit_status_expectations() {
     for tool in tools() {
-        let with = |run_line: &str| {
-            run(REG, tool, &fixture(run_line, "-- CHECK: args\n"))
-        };
+        let with = |run_line: &str| run(REG, tool, &fixture(run_line, "-- CHECK: args\n"));
         with("not --status 3 downto elab --exit=3 | FileCheck %s").unwrap();
         with("not --status 1 downto elab --exit=1 | FileCheck %s").unwrap();
         with("not --status 255 downto elab --exit=255 | FileCheck %s").unwrap();
@@ -359,8 +365,11 @@ fn allow_empty_output() {
         )
         .unwrap();
         // Without the flag empty output stays an error, as in FileCheck.
-        let e = quiet("downto elab --quiet | FileCheck %s", "-- CHECK-NOT: error\n")
-            .unwrap_err();
+        let e = quiet(
+            "downto elab --quiet | FileCheck %s",
+            "-- CHECK-NOT: error\n",
+        )
+        .unwrap_err();
         assert!(e.starts_with("line 2:"), "{e}");
         let e = quiet(
             "downto elab --quiet | FileCheck --allow-empty %s",

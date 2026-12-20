@@ -41,7 +41,7 @@ Extend with split-file, REQUIRES, UNSUPPORTED and XFAIL. XPASS fails CI. Report 
 
 ### CL2.1 implementation boundary
 
-The [initial runner](decisions/0002-runner.md) accepts one RUN line and ordered literal CHECK directives. It passes a UTF-8 source to a registered callback or writes it to input.vhd in a private tool directory. The CLI sorts explicitly supplied paths. Only exit 1 satisfies an expected rejection. Native callbacks control their own execution time. General command pipelines, regex matching, split inputs, directory discovery and sharding remain targets for later slices.
+The [initial runner](decisions/0002-runner.md) accepts one RUN line and ordered literal CHECK directives. It passes a UTF-8 source to a registered callback or writes it to input.vhd in a private tool directory. The CLI sorts explicitly supplied paths. Plain `not` expects exit 1. Native callbacks control their own execution time. General command pipelines, directory discovery and sharding remain targets for later slices.
 
 ### CL3.1 implementation boundary
 
@@ -52,6 +52,12 @@ The [compatibility matrix and replay instructions](../README.md#portable-checks)
 ### CL3.2 portable expression subset
 
 Parse and validate the [documented syntax](../README.md#portable-expressions) before dispatch. Normalize horizontal whitespace before matching. Each positive capture introduces a distinct name. Later references consume escaped literal values. Reject unknown names, duplicate definitions and definitions inside NOT. Report expansion or compilation limit failures as invalid checks, even on negative directives. Preserve literal bracket and brace handling in the SiliconCraft and trimmed profiles.
+
+### CL4.1 fixture inputs and expectations
+
+A [split-file fixture](decisions/0004-fixture-inputs.md) declares parts with `FILE: NAME` comment lines. Each part runs to the next marker or end of file and is staged verbatim under its validated relative name beside `input.vhd`. Directives are collected from the whole fixture and reported with fixture line numbers. Reject absolute, parent, hidden, duplicate, case-colliding and file-versus-directory names, more than 64 parts and more than 1 MiB of part text before dispatch.
+
+Literal RUN arguments between the action and the pipe become individual argv entries. `%s` expands to `input.vhd`. Reject shell syntax, other substitutions, `..` and absolute segments. `not --status N` expects exactly status N. `FileCheck --allow-empty` lets empty output satisfy NOT-only checks. Callbacks registered as invocations receive the same argv and files as an external tool. A text-only callback rejects fixtures it cannot faithfully receive.
 
 ## CL-04 • Verification and migration
 

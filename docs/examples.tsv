@@ -18,3 +18,13 @@ CL-02	reject_embedded_cr
 CL-02	bounded_patterns
 CL-03	capture_replay
 CL-03	invalid_patterns_before_execution
+CL-03	split_parts_and_arguments
+CL-03	native_view_is_exact
+CL-03	legacy_shape_is_unchanged
+CL-03	malicious_part_names
+CL-03	split_bounds
+CL-03	argument_tokens
+CL-03	exit_status_expectations
+CL-03	allow_empty_output
+CL-03	legacy_native_rejects_new_inputs
+CL-02	llvm_allow_empty_corpus
