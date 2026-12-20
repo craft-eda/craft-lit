@@ -19,7 +19,7 @@ The craft-lit library discovers fixtures in stable relative path order, lowers d
 | siliconcraft-literal | Match the pinned sc-lit behavior including repeated DAG strings, whitespace, unknown directives and blessing | Existing tests plus old/new corpus replay |
 | llvm-subset | Match supported upstream behavior, including errors and whitespace rules | Pinned LLVM FileCheck and lit, tested separately |
 
-Keep SiliconCraft directives SDC, EXPECT-REF, MUTATE and pipeline evaluation in sc-lit. Existing sc-lit treats brackets and braces literally. Never reinterpret an old fixture as regex. Keep attribution and Apache-2.0 notices on extracted material. Decide the licensing of new Craft Lit files before importing code.
+Keep SiliconCraft directives SDC, EXPECT-REF, MUTATE and pipeline evaluation in sc-lit. Existing sc-lit treats brackets and braces literally. Never reinterpret an old fixture as regex. Keep attribution and Apache-2.0 notices on extracted material. Craft Lit files are licensed under Apache-2.0.
 
 Start with literal CHECK, NEXT, NOT and DAG in the legacy profile. For LLVM compatibility add SAME, LABEL, COUNT, prefix selection, regex, captures and references incrementally. Publish a support table by feature and LLVM version. Differential cases must include failures, repeated strings, empty matches, overlapping DAG candidates, NOT at EOF, label boundaries and unmatched captures. Unsupported semantics fail explicitly. Do not claim general shell or regex compatibility.
 

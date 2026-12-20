@@ -119,3 +119,7 @@ To verify the recorded outcomes against a local SiliconCraft clone, run these co
   "$tmp/replay"
 )
 ```
+
+## Licence
+
+Craft Lit is licensed under the [Apache License 2.0](LICENSE).
