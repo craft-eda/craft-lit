@@ -1,8 +1,9 @@
 //! Trusted programs only. Isolation prevents accidental fixture collisions.
 use super::Output;
 use std::{
+    collections::BTreeMap,
     fs,
-    io::{self, Read},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::atomic::{AtomicU64, Ordering},
@@ -44,10 +45,29 @@ fn read(file: fs::File) -> io::Result<String> {
     Ok(text)
 }
 
-pub fn invoke(path: &Path, action: Option<&str>, input: &str, merge: bool) -> io::Result<Output> {
+// Capture files live beside the working directory, so any part name is free.
+fn stage(work: &Path, files: &BTreeMap<String, String>) -> io::Result<()> {
+    fs::create_dir(work)?;
+    for (name, text) in files {
+        let path = work.join(name);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::File::create_new(path)?.write_all(text.as_bytes())?;
+    }
+    Ok(())
+}
+
+pub fn invoke(
+    path: &Path,
+    args: &[String],
+    files: &BTreeMap<String, String>,
+    merge: bool,
+) -> io::Result<Output> {
     let program = path.canonicalize()?;
     let scratch = Scratch::new()?;
-    fs::write(scratch.0.join("input.vhd"), input)?;
+    let work = scratch.0.join("work");
+    stage(&work, files)?;
     let out = scratch.0.join("stdout");
     let err = scratch.0.join("stderr");
     let stdout = fs::File::create_new(&out)?;
@@ -63,12 +83,11 @@ pub fn invoke(path: &Path, action: Option<&str>, input: &str, merge: bool) -> io
         Some(fs::File::open(err)?)
     };
     let mut child = Command::new(program)
-        .args(action)
-        .arg("input.vhd")
+        .args(args)
         .stdin(Stdio::null())
         .stdout(stdout)
         .stderr(stderr)
-        .current_dir(&scratch.0)
+        .current_dir(&work)
         .env_clear()
         .spawn()?;
     let start = Instant::now();

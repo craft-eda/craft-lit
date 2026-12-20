@@ -91,10 +91,16 @@ impl Checks {
 
     /// Search greedily. NEXT and SAME constrain the first hit, even when a later
     /// candidate would have satisfied the line requirement.
+    /// Empty output is an error, as in FileCheck without --allow-empty.
     pub fn verify(&self, actual: &str) -> Result<(), Failure> {
         if actual.is_empty() {
             return Err(self.0[0].fail(Kind::Invalid, None));
         }
+        self.verify_allowing_empty(actual)
+    }
+
+    /// FileCheck --allow-empty. An empty output satisfies only NOT directives.
+    pub fn verify_allowing_empty(&self, actual: &str) -> Result<(), Failure> {
         let mut offsets = Vec::with_capacity(actual.len() + 1);
         let normalized = normalize(actual, |byte| offsets.push(byte));
         offsets.push(actual.len());

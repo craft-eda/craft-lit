@@ -24,13 +24,44 @@ entity e is end;
 -- CHECK: 0..6 Entity
 ```
 
-Pass one or more UTF-8 fixture paths. The CLI sorts them before running. The library accepts the same text with `craft_lit::run("downto:lex", Tool::Native(callback), text)` or `Tool::External(path)`. Callbacks receive the original text and return an `Output` containing status, stdout and stderr. Use a fresh compiler session inside each callback.
+Pass one or more UTF-8 fixture paths. The CLI sorts them before running. The library accepts the same text with `craft_lit::run("downto:lex", tool, text)`. `Tool::External(path)` runs a program. `Tool::NativeInvocation(callback)` receives an `Invocation` with the same argv and staged files the program would see. `Tool::Native(callback)` receives only the fixture text and accepts only fixtures whose sole argument is `%s` and that declare no split files. Callbacks return an `Output` containing status, stdout and stderr. Use a fresh compiler session inside each callback.
 
-The current grammar accepts one RUN and one or more check directives. Start each directive with a comment marker (`--`, `#`, `//` or `;`). Register `name=path` for a command with no action. With `name:action=path` both tokens must match exactly. The final arguments must be `%s | FileCheck %s`. Craft Lit evaluates the checks internally. Additional arguments and shell expressions are unsupported.
+Each fixture has one RUN and one or more check directives. Start each directive with a comment marker (`--`, `#`, `//` or `;`). Register `name=path` for a command with no action. With `name:action=path` both tokens must match exactly.
 
-Use `not` before the tool to expect exit 1. All other nonzero statuses, signals, missing programs and panics fail. By default only stdout is checked. Insert `2>&1` before the pipe to check combined output. External tools share a file for merged streams. Native callbacks supply stdout followed by stderr.
+```text
+RUN: [not [--status N]] TOOL [ACTION] [ARG...] [2>&1] | FileCheck [--allow-empty] %s
+```
 
-Register only trusted tools. External programs run with a cleared environment in a fresh working directory containing the fixture as `input.vhd`. A 10-second timeout applies to the direct child and each captured stream is limited to 1 MiB. Callbacks run in the host and must bound their own execution. These controls provide no OS sandbox.
+Each argument is one literal argv entry. Arguments may use ASCII letters, digits and `._,:=+@/-`. `%s` expands to `input.vhd` anywhere inside an argument. Quotes, variables, globs, redirection, other `%` substitutions, `..` and absolute segments (after `=`, `,`, `:`, `+` or `@`, or at the start) are rejected. A RUN takes at most 32 arguments of 256 bytes each after expansion. Craft Lit evaluates the checks internally.
+
+Use `not` before the tool to expect exit 1, or `not --status N` to expect exactly N (1 to 255). Other statuses, signals, timeouts, missing programs and panics fail. By default only stdout is checked. Insert `2>&1` before the pipe to check combined output. External tools share a file for merged streams. Native callbacks supply stdout followed by stderr. Empty output is an error unless the RUN passes `--allow-empty`. Then NOT directives pass on empty output and positive ones fail.
+
+### Split files
+
+A `FILE: NAME` comment line starts a part that runs until the next marker or the end of the fixture. The part is staged verbatim under NAME next to `input.vhd`, which still holds the whole fixture. Text before the first marker and the marker lines belong to no part. Directives anywhere in the fixture apply and keep their fixture line numbers in failures. They remain in the staged part, so line 1 of a part is the line after its marker.
+
+```vhdl
+-- RUN: downto elab --top work.top -g WIDTH=8 util=pkg.vhd work=rtl/top.vhd | FileCheck %s
+-- CHECK: top(rtl) WIDTH=8
+-- FILE: pkg.vhd
+package pkg is
+  constant width : positive := 8;
+end package;
+-- FILE: rtl/top.vhd
+library util;
+use util.pkg.all;
+entity top is
+  generic (WIDTH : positive := width);
+end entity;
+-- CHECK-NOT: error
+architecture rtl of top is
+begin
+end architecture;
+```
+
+A name is a relative path of up to eight `/`-separated segments and 128 bytes. Each segment starts with a letter, digit or underscore, uses only letters, digits, `_`, `.` and `-`, and does not end in a dot. Names may not repeat, collide ignoring ASCII case, nest under another part or equal `input.vhd`. A fixture holds at most 64 parts and 1 MiB of part text. See [the decision](docs/decisions/0004-fixture-inputs.md).
+
+Register only trusted tools. External programs run with a cleared environment in a fresh working directory containing `input.vhd` and the split files. A 10-second timeout applies to the direct child and each captured stream is limited to 1 MiB. Callbacks run in the host and must bound their own execution. These controls provide no OS sandbox. Argument rules keep substitutions inside the working directory. A tool can still interpret a literal such as `-I/x` as it likes. Names and arguments follow POSIX path rules. Windows drive forms and reserved device names such as `con` or `aux.vhd` get no special handling.
 
 ## Portable checks
 
@@ -43,7 +74,7 @@ The runner uses `craft_filecheck::llvm::Checks`. Supply bare directives to the l
 | CHECK-NEXT | Require that occurrence exactly one line later |
 | CHECK-NOT | Forbid a complete occurrence between surrounding positive matches, including the leading or trailing region |
 
-For example, a second occurrence on the next line cannot rescue a CHECK-NEXT whose first hit is on the current line. Use LF or CRLF in fixture sources. A bare carriage return, empty input or empty check fails. DAG remains unsupported in this runner.
+For example, a second occurrence on the next line cannot rescue a CHECK-NEXT whose first hit is on the current line. Use LF or CRLF in fixture sources. A bare carriage return, an empty check or empty input without `--allow-empty` fails. DAG remains unsupported in this runner.
 
 ### Portable expressions
 

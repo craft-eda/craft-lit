@@ -70,9 +70,28 @@ const CASES: &[(&str, &str, i32)] = &[
     ("CHECK: x\nCHECK-NEXT:\n", "x\n\n", 2),
     ("CHECK: x\nCHECK-NOT:\n", "x", 2),
 ];
+// Outcomes under FileCheck --allow-empty, which accepts an empty input.
+const ALLOW_EMPTY: &[(&str, &str, i32)] = &[
+    ("CHECK-NOT: x", "", 0),
+    ("CHECK-NOT: x\nCHECK-NOT: y", "", 0),
+    ("CHECK: x", "", 1),
+    ("CHECK-NOT: x\nCHECK: y", "", 1),
+    ("CHECK-NOT: x", "x", 1),
+    ("CHECK-NOT: x", "y", 0),
+    ("CHECK: x\nCHECK-NOT: y", "x", 0),
+    ("CHECK-NOT: x\nCHECK-NEXT: y", "", 2),
+    ("CHECK-NOT: {{[a-", "", 2),
+];
 #[test]
 fn llvm_literal_corpus() {
-    for &(checks, input, expected) in CASES {
+    replay(CASES, false);
+}
+#[test]
+fn llvm_allow_empty_corpus() {
+    replay(ALLOW_EMPTY, true);
+}
+fn replay(cases: &[(&str, &str, i32)], allow_empty: bool) {
+    for &(checks, input, expected) in cases {
         if let Some(program) = std::env::var_os("CRAFT_FILECHECK_19") {
             // FileCheck may reject a pattern before reading stdin. Prepare both
             // files before launch so its early exit cannot race a pipe write.
@@ -83,6 +102,7 @@ fn llvm_literal_corpus() {
             fs::write(&path, checks).unwrap();
             fs::write(&data, input).unwrap();
             let out = Command::new(program)
+                .args(allow_empty.then_some("--allow-empty"))
                 .arg(&path)
                 .stdin(fs::File::open(&data).unwrap())
                 .output()
@@ -96,7 +116,13 @@ fn llvm_literal_corpus() {
                 String::from_utf8_lossy(&out.stderr)
             );
         }
-        let status = match Checks::parse(checks).and_then(|c| c.verify(input)) {
+        let status = match Checks::parse(checks).and_then(|c| {
+            if allow_empty {
+                c.verify_allowing_empty(input)
+            } else {
+                c.verify(input)
+            }
+        }) {
             Ok(()) => 0,
             Err(e) if e.kind == Kind::Invalid => 2,
             Err(_) => 1,
@@ -121,6 +147,7 @@ fn original_offsets() {
 fn reject_embedded_cr() {
     let source = "CHECK: a\r-- CHECK-NOT: x\n";
     assert!(Checks::parse(source).is_err());
+    assert!(Checks::parse("CHECK: a\r").is_err());
     Checks::parse("CHECK: a\r\nCHECK-NOT: x\r\n")
         .unwrap()
         .verify("a")
