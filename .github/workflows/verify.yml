@@ -21,4 +21,4 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --locked
       - name: Report acceptance cases
-        run: python3 tools/report.py >> "$GITHUB_STEP_SUMMARY"
+        run: cargo run --locked -p xtask -- report >> "$GITHUB_STEP_SUMMARY"

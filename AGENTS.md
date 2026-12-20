@@ -22,4 +22,4 @@ Default to review-only until protected main, required checks and separate identi
 
 ## Evidence
 
-Report exact commands, tool versions, pass/fail totals, skipped checks and known limitations. Never report an unrun check as passing. Before a Rust workspace exists, verify Markdown links, examples and consistency of requirement IDs. Once Cargo exists, require formatting, Clippy, workspace tests and the relevant fixture suites. Protect baseline and workflow changes with owner review. Record a revert path for migrations.
+Report exact commands, tool versions, pass/fail totals, skipped checks and known limitations. Never report an unrun check as passing. Before a Rust workspace exists, verify Markdown links, examples and consistency of requirement IDs. Once Cargo exists, require formatting, Clippy, workspace tests and the relevant fixture suites. Run `cargo xtask report` to validate docs/examples.tsv against the spec and test list. Write repository tooling as `cargo xtask` subcommands in Rust; a test rejects tracked Python or shell scripts. Protect baseline and workflow changes with owner review. Record a revert path for migrations.
