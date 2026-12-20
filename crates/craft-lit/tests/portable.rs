@@ -28,6 +28,7 @@ fn malformed_before_dispatch() {
         "CHECK-NEXT: a",
         "CHECK: a\r-- CHECK-NOT: x",
         "CHECK: a\r\r\n",
+        "CHECK: a\r",
         "CHECK-SAME: a",
         "CHECK-NOT:",
         "CHECK-DAG: a",

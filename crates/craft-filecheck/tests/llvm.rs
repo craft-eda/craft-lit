@@ -147,6 +147,7 @@ fn original_offsets() {
 fn reject_embedded_cr() {
     let source = "CHECK: a\r-- CHECK-NOT: x\n";
     assert!(Checks::parse(source).is_err());
+    assert!(Checks::parse("CHECK: a\r").is_err());
     Checks::parse("CHECK: a\r\nCHECK-NOT: x\r\n")
         .unwrap()
         .verify("a")

@@ -38,7 +38,9 @@ fn probe() -> &'static Path {
         let tmp = dir.join(format!("echo-probe-{}{exe}", std::process::id()));
         let prog = dir.join(format!("craft-lit-echo-probe{exe}"));
         assert!(
-            Command::new("rustc")
+            // Cargo passes its compiler to tests when it knows it. Under rustup
+            // the proxy resolves to the same toolchain through RUSTUP_TOOLCHAIN.
+            Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
                 .args(["--edition=2024", "tests/fixtures/echo.rs", "-o"])
                 .arg(&tmp)
                 .status()
@@ -242,6 +244,7 @@ fn argument_tokens() {
         run(REG, tool, &text).unwrap();
     }
     let long = "a".repeat(257);
+    let expands = "%s".repeat(128);
     let too_many = vec!["x"; 33].join(" ");
     for args in [
         "$(id)",
@@ -273,6 +276,7 @@ fn argument_tokens() {
         "2>&1 x",
         "2>&1 2>&1",
         long.as_str(),
+        expands.as_str(),
         too_many.as_str(),
     ] {
         let text = fixture(
@@ -411,6 +415,7 @@ fn legacy_native_rejects_new_inputs() {
     for text in [
         fixture("downto elab %s -g W=8 | FileCheck %s", "-- CHECK: args\n"),
         fixture("downto elab | FileCheck %s", "-- CHECK: args\n"),
+        fixture("downto elab input.vhd | FileCheck %s", "-- CHECK: args\n"),
         fixture(
             "downto elab %s | FileCheck %s",
             "-- CHECK: args\n-- FILE: a.vhd\n",

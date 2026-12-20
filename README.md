@@ -32,7 +32,7 @@ Each fixture has one RUN and one or more check directives. Start each directive 
 RUN: [not [--status N]] TOOL [ACTION] [ARG...] [2>&1] | FileCheck [--allow-empty] %s
 ```
 
-Each argument is one literal argv entry. Arguments may use ASCII letters, digits and `._,:=+@/-`. `%s` expands to `input.vhd` anywhere inside an argument. Quotes, variables, globs, redirection, other `%` substitutions, `..` and absolute segments (after `=`, `,`, `:`, `+` or `@`, or at the start) are rejected. A RUN takes at most 32 arguments of 256 bytes each. Craft Lit evaluates the checks internally.
+Each argument is one literal argv entry. Arguments may use ASCII letters, digits and `._,:=+@/-`. `%s` expands to `input.vhd` anywhere inside an argument. Quotes, variables, globs, redirection, other `%` substitutions, `..` and absolute segments (after `=`, `,`, `:`, `+` or `@`, or at the start) are rejected. A RUN takes at most 32 arguments of 256 bytes each after expansion. Craft Lit evaluates the checks internally.
 
 Use `not` before the tool to expect exit 1, or `not --status N` to expect exactly N (1 to 255). Other statuses, signals, timeouts, missing programs and panics fail. By default only stdout is checked. Insert `2>&1` before the pipe to check combined output. External tools share a file for merged streams. Native callbacks supply stdout followed by stderr. Empty output is an error unless the RUN passes `--allow-empty`. Then NOT directives pass on empty output and positive ones fail.
 
@@ -61,7 +61,7 @@ end architecture;
 
 A name is a relative path of up to eight `/`-separated segments and 128 bytes. Each segment starts with a letter, digit or underscore, uses only letters, digits, `_`, `.` and `-`, and does not end in a dot. Names may not repeat, collide ignoring ASCII case, nest under another part or equal `input.vhd`. A fixture holds at most 64 parts and 1 MiB of part text. See [the decision](docs/decisions/0004-fixture-inputs.md).
 
-Register only trusted tools. External programs run with a cleared environment in a fresh working directory containing `input.vhd` and the split files. A 10-second timeout applies to the direct child and each captured stream is limited to 1 MiB. Callbacks run in the host and must bound their own execution. These controls provide no OS sandbox. Argument rules keep substitutions inside the working directory. A tool can still interpret a literal such as `-I/x` as it likes.
+Register only trusted tools. External programs run with a cleared environment in a fresh working directory containing `input.vhd` and the split files. A 10-second timeout applies to the direct child and each captured stream is limited to 1 MiB. Callbacks run in the host and must bound their own execution. These controls provide no OS sandbox. Argument rules keep substitutions inside the working directory. A tool can still interpret a literal such as `-I/x` as it likes. Names and arguments follow POSIX path rules. Windows drive forms and reserved device names such as `con` or `aux.vhd` get no special handling.
 
 ## Portable checks
 

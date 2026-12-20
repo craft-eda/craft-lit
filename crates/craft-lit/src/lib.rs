@@ -4,6 +4,7 @@ use craft_filecheck::llvm::Checks;
 use std::{collections::BTreeMap, ops::Range, path::Path};
 
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub enum Tool<'a> {
     /// Receives the fixture text. Accepts only `%s` as the tool argument and
     /// no split files.
@@ -52,6 +53,8 @@ const MAX_NAME: usize = 128;
 const MAX_DEPTH: usize = 8;
 
 struct Plan {
+    /// The sole argument is a literal `%s`, the shape Tool::Native accepts.
+    legacy: bool,
     status: i32,
     merge: bool,
     allow_empty: bool,
@@ -76,7 +79,10 @@ fn token(word: &str) -> Option<String> {
     let absolute = expanded
         .split(['=', ',', ':', '+', '@'])
         .any(|segment| segment.starts_with('/'));
-    (word.len() <= MAX_TOKEN && expanded.bytes().all(safe) && !expanded.contains("..") && !absolute)
+    (expanded.len() <= MAX_TOKEN
+        && expanded.bytes().all(safe)
+        && !expanded.contains("..")
+        && !absolute)
         .then_some(expanded)
 }
 
@@ -107,9 +113,11 @@ fn parse(name: &str, action: Option<&str>, input: &str) -> Result<Plan, String> 
     for (i, raw) in input.split_inclusive('\n').enumerate() {
         let start = offset;
         offset += raw.len();
-        let line = raw.strip_suffix('\n').unwrap_or(raw);
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        // Any remaining CR can hide a directive.
+        // Only CRLF ends a line. Any other CR, even at end of input, is kept
+        // and rejected below because it can hide a directive.
+        let line = raw
+            .strip_suffix('\n')
+            .map_or(raw, |l| l.strip_suffix('\r').unwrap_or(l));
         if line.contains('\r') {
             return Err(format!("line {}: bare carriage return in fixture", i + 1));
         }
@@ -162,12 +170,14 @@ fn parse(name: &str, action: Option<&str>, input: &str) -> Result<Plan, String> 
                 return Err(unsupported());
             }
             let mut args = Vec::new();
+            let mut written = Vec::new();
             let mut merge = false;
             loop {
                 match words.next() {
                     Some("|") => break,
                     Some("2>&1") if words.peek() == Some(&"|") => merge = true,
                     Some(word) if args.len() < MAX_ARGS => {
+                        written.push(word);
                         args.push(token(word).ok_or_else(|| {
                             format!("line {}: unsupported RUN argument {word:?}", i + 1)
                         })?)
@@ -182,7 +192,7 @@ fn parse(name: &str, action: Option<&str>, input: &str) -> Result<Plan, String> 
             if !words.eq(["%s"]) {
                 return Err(unsupported());
             }
-            runs = Some((status, merge, allow_empty, args));
+            runs = Some((written == ["%s"], status, merge, allow_empty, args));
         } else if text.starts_with("CHECK:") || text.starts_with("CHECK-") {
             checks.push_str(text);
         } else if ["RUN", "CHECK"].iter().any(|keyword| {
@@ -200,11 +210,12 @@ fn parse(name: &str, action: Option<&str>, input: &str) -> Result<Plan, String> 
     if parts.iter().map(|(_, range)| range.len()).sum::<usize>() > process::LIMIT {
         return Err("split files exceed 1 MiB in total".into());
     }
-    let (status, merge, allow_empty, args) = runs.ok_or("missing RUN")?;
+    let (legacy, status, merge, allow_empty, args) = runs.ok_or("missing RUN")?;
     if checks.trim().is_empty() {
         return Err("missing CHECK".into());
     }
     Ok(Plan {
+        legacy,
         status,
         merge,
         allow_empty,
@@ -243,7 +254,7 @@ pub fn run(registration: &str, tool: Tool<'_>, input: &str) -> Result<(), String
     }
     let output = match tool {
         Tool::Native(callback) => {
-            if plan.args != [INPUT] || !plan.parts.is_empty() {
+            if !plan.legacy || !plan.parts.is_empty() {
                 return Err("Tool::Native receives only the fixture text. \
                      Use Tool::NativeInvocation for arguments or split files"
                     .into());
