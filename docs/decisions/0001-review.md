@@ -16,4 +16,4 @@ Use a separate reviewer and a read-only verification workflow. The owner should 
 
 Self-approval reduces latency but removes the independent check. Requiring owner-written code would defeat the development model. Keep the merge manual while controls are being established. Roll back tooling through a separate reviewed revert, preserving failure evidence.
 
-Run python3 tools/report.py after a successful cargo test to check docs/examples.tsv. This lists linked examples and missing specification IDs. Keep standards conformance separate until a clause inventory exists. Report ignored and failed tests using the Cargo log.
+Run `cargo xtask report` after a successful cargo test to check docs/examples.tsv. It replaced tools/report.py (#21) with identical output; repository tooling is Rust only. This lists linked examples and missing specification IDs. Keep standards conformance separate until a clause inventory exists. Report ignored and failed tests using the Cargo log.
